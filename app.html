@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>2026 Fate Roulette</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        font-family: "Orbitron", sans-serif; /* Font Cyberpunk/Futuristic */
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      canvas {
+        display: block;
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 1;
+      }
+
+      .container {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 100%;
+        text-align: center;
+        z-index: 10;
+        pointer-events: none; /* Biar tap tembus ke canvas */
+      }
+
+      .label {
+        color: #fff;
+        font-size: 1.2rem;
+        letter-spacing: 2px;
+        margin-bottom: 20px;
+        text-transform: uppercase;
+        text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        opacity: 0.8;
+      }
+
+      .roulette-box {
+        display: inline-block;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        padding: 20px 40px;
+        background: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(5px);
+        border-radius: 10px;
+        box-shadow: 0 0 30px rgba(0, 255, 255, 0.2);
+      }
+
+      #prediction {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #0ff; /* Cyan Neon */
+        text-shadow: 0 0 20px #0ff, 0 0 40px #0ff;
+        min-width: 250px;
+      }
+
+      .hint {
+        margin-top: 30px;
+        color: #888;
+        font-size: 0.8rem;
+        animation: pulse 2s infinite;
+      }
+
+      @keyframes pulse {
+        0% {
+          opacity: 0.5;
+        }
+        50% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0.5;
+        }
+      }
+
+      /* Glitch Effect untuk Teks */
+      .glitch {
+        position: relative;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="label">Prediksi 2026 Kamu</div>
+      <div class="roulette-box">
+        <div id="prediction" class="glitch">LOADING...</div>
+      </div>
+      <div class="hint">Screenshot to Lock Your Fate 📸</div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+      // --- 1. LOGIKA ROULETTE KATA-KATA ---
+      const words = [
+        "KAYA RAYA",
+        "JODOH DEKAT",
+        "IPK 4.0",
+        "GLOWING",
+        "LULUS CEPAT",
+        "BANJIR REZEKI",
+        "KETEMU BIAS",
+        "TRAVELING",
+        "NAIK GAJI",
+        "SEHAT TERUS",
+        "POPULAR",
+        "DILAMAR",
+        "BISNIS LANCAR",
+        "HAPPY",
+        "CRUSH PEKA",
+        "GOOD VIBES",
+        "NO DRAMA",
+        "CUAN NGALIR",
+        "MANTAN NYESEL",
+        "NEW HP",
+        "WISUDA",
+        "MVP LIFE",
+      ];
+
+      const predictionEl = document.getElementById("prediction");
+      let wordIndex = 0;
+
+      // Ganti kata setiap 80ms (Cukup cepat biar susah ditebak, tapi kebaca pas di-screenshot)
+      setInterval(() => {
+        wordIndex = (wordIndex + 1) % words.length;
+        predictionEl.innerText = words[wordIndex];
+
+        // Efek warna random dikit biar seru
+        const colors = ["#0ff", "#f0f", "#ff0", "#0f0"]; // Cyan, Magenta, Yellow, Green
+        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+        predictionEl.style.color = randomColor;
+        predictionEl.style.textShadow = `0 0 20px ${randomColor}`;
+      }, 80);
+
+      // --- 2. LOGIKA KEMBANG API (VISUAL BACKGROUND) ---
+      window.requestAnimFrame = (function () {
+        return (
+          window.requestAnimationFrame ||
+          window.webkitRequestAnimationFrame ||
+          window.mozRequestAnimationFrame ||
+          function (callback) {
+            window.setTimeout(callback, 1000 / 60);
+          }
+        );
+      })();
+
+      var canvas = document.getElementById("canvas"),
+        ctx = canvas.getContext("2d"),
+        cw = window.innerWidth,
+        ch = window.innerHeight,
+        fireworks = [],
+        particles = [],
+        hue = 120,
+        limiterTotal = 5,
+        limiterTick = 0,
+        timerTotal = 20, // Lebih cepat spawn-nya biar rame di video
+        timerTick = 0,
+        mousedown = false,
+        mx,
+        my;
+
+      canvas.width = cw;
+      canvas.height = ch;
+
+      function random(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+      function calculateDistance(p1x, p1y, p2x, p2y) {
+        return Math.sqrt(Math.pow(p1x - p2x, 2) + Math.pow(p1y - p2y, 2));
+      }
+
+      function Firework(sx, sy, tx, ty) {
+        this.x = sx;
+        this.y = sy;
+        this.sx = sx;
+        this.sy = sy;
+        this.tx = tx;
+        this.ty = ty;
+        this.distanceToTarget = calculateDistance(sx, sy, tx, ty);
+        this.distanceTraveled = 0;
+        this.coordinates = [];
+        this.coordinateCount = 3;
+        while (this.coordinateCount--) {
+          this.coordinates.push([this.x, this.y]);
+        }
+        this.angle = Math.atan2(ty - sy, tx - sx);
+        this.speed = 2;
+        this.acceleration = 1.05;
+        this.brightness = random(50, 70);
+        this.targetRadius = 1;
+      }
+
+      Firework.prototype.update = function (index) {
+        this.coordinates.pop();
+        this.coordinates.unshift([this.x, this.y]);
+        if (this.targetRadius < 8) this.targetRadius += 0.3;
+        else this.targetRadius = 1;
+        this.speed *= this.acceleration;
+        var vx = Math.cos(this.angle) * this.speed,
+          vy = Math.sin(this.angle) * this.speed;
+        this.distanceTraveled = calculateDistance(
+          this.sx,
+          this.sy,
+          this.x + vx,
+          this.y + vy
+        );
+        if (this.distanceTraveled >= this.distanceToTarget) {
+          createParticles(this.tx, this.ty);
+          fireworks.splice(index, 1);
+        } else {
+          this.x += vx;
+          this.y += vy;
+        }
+      };
+
+      Firework.prototype.draw = function () {
+        ctx.beginPath();
+        ctx.moveTo(
+          this.coordinates[this.coordinates.length - 1][0],
+          this.coordinates[this.coordinates.length - 1][1]
+        );
+        ctx.lineTo(this.x, this.y);
+        ctx.strokeStyle = "hsl(" + hue + ", 100%, " + this.brightness + "%)";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(this.tx, this.ty, this.targetRadius, 0, Math.PI * 2);
+        ctx.stroke();
+      };
+
+      function Particle(x, y) {
+        this.x = x;
+        this.y = y;
+        this.coordinates = [];
+        this.coordinateCount = 5;
+        while (this.coordinateCount--) {
+          this.coordinates.push([this.x, this.y]);
+        }
+        this.angle = random(0, Math.PI * 2);
+        this.speed = random(1, 10);
+        this.friction = 0.95;
+        this.gravity = 1;
+        this.hue = random(hue - 50, hue + 50);
+        this.brightness = random(50, 80);
+        this.alpha = 1;
+        this.decay = random(0.015, 0.03);
+      }
+
+      Particle.prototype.update = function (index) {
+        this.coordinates.pop();
+        this.coordinates.unshift([this.x, this.y]);
+        this.speed *= this.friction;
+        this.x += Math.cos(this.angle) * this.speed;
+        this.y += Math.sin(this.angle) * this.speed + this.gravity;
+        this.alpha -= this.decay;
+        if (this.alpha <= this.decay) particles.splice(index, 1);
+      };
+
+      Particle.prototype.draw = function () {
+        ctx.beginPath();
+        ctx.moveTo(
+          this.coordinates[this.coordinates.length - 1][0],
+          this.coordinates[this.coordinates.length - 1][1]
+        );
+        ctx.lineTo(this.x, this.y);
+        ctx.strokeStyle =
+          "hsla(" +
+          this.hue +
+          ", 100%, " +
+          this.brightness +
+          "%, " +
+          this.alpha +
+          ")";
+        ctx.stroke();
+      };
+
+      function createParticles(x, y) {
+        var particleCount = 30;
+        while (particleCount--) {
+          particles.push(new Particle(x, y));
+        }
+      }
+
+      function loop() {
+        requestAnimFrame(loop);
+        hue += 0.5;
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.globalCompositeOperation = "lighter";
+
+        var i = fireworks.length;
+        while (i--) {
+          fireworks[i].draw();
+          fireworks[i].update(i);
+        }
+        var i = particles.length;
+        while (i--) {
+          particles[i].draw();
+          particles[i].update(i);
+        }
+
+        if (timerTick >= timerTotal) {
+          // Auto firework random
+          fireworks.push(
+            new Firework(cw / 2, ch, random(0, cw), random(0, ch / 2))
+          );
+          timerTick = 0;
+        } else {
+          timerTick++;
+        }
+
+        // Allow manual click too
+        if (limiterTick >= limiterTotal) {
+          if (mousedown) {
+            fireworks.push(new Firework(cw / 2, ch, mx, my));
+            limiterTick = 0;
+          }
+        } else {
+          limiterTick++;
+        }
+      }
+
+      window.onload = loop;
+      canvas.addEventListener("mousedown", function (e) {
+        e.preventDefault();
+        mousedown = true;
+        mx = e.pageX - canvas.offsetLeft;
+        my = e.pageY - canvas.offsetTop;
+      });
+      canvas.addEventListener("mouseup", function (e) {
+        e.preventDefault();
+        mousedown = false;
+      });
+      canvas.addEventListener("touchstart", function (e) {
+        e.preventDefault();
+        mousedown = true;
+        mx = e.touches[0].pageX - canvas.offsetLeft;
+        my = e.touches[0].pageY - canvas.offsetTop;
+      });
+      canvas.addEventListener("touchend", function (e) {
+        e.preventDefault();
+        mousedown = false;
+      });
+
+      // Resize listener
+      window.addEventListener("resize", function () {
+        cw = window.innerWidth;
+        ch = window.innerHeight;
+        canvas.width = cw;
+        canvas.height = ch;
+      });
+    </script>
+  </body>
+</html>
